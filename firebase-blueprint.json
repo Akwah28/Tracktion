@@ -1,0 +1,54 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "User profile and settings",
+      "type": "object",
+      "properties": {
+        "onboarded": { "type": "boolean" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["onboarded", "createdAt"]
+    },
+    "Goal": {
+      "title": "Goal",
+      "description": "A user's task or goal to track",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "icon": { "type": "string" },
+        "color": { "type": "string" },
+        "streak": { "type": "number" },
+        "longestStreak": { "type": "number" },
+        "lastCompletedDate": { "type": "string" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["userId", "title", "icon", "color", "streak", "longestStreak", "createdAt"]
+    },
+    "Entry": {
+      "title": "Entry",
+      "description": "A completion event for a goal",
+      "type": "object",
+      "properties": {
+        "date": { "type": "string" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["date", "createdAt"]
+    }
+  },
+  "firestore": {
+    "users/{userId}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "User settings"
+    },
+    "goals/{goalId}": {
+      "schema": { "$ref": "#/entities/Goal" },
+      "description": "User goals"
+    },
+    "goals/{goalId}/entries/{entryId}": {
+      "schema": { "$ref": "#/entities/Entry" },
+      "description": "Goal completion entries"
+    }
+  }
+}

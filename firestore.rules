@@ -1,0 +1,94 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['onboarded', 'createdAt']) &&
+             data.keys().size() <= 3 &&
+             data.onboarded is bool &&
+             data.createdAt is string &&
+             data.createdAt.size() <= 50;
+    }
+
+    function isValidGoal(data) {
+      return data.keys().hasAll(['userId', 'title', 'icon', 'color', 'streak', 'longestStreak', 'createdAt']) &&
+             data.userId is string && data.userId == request.auth.uid &&
+             data.title is string && data.title.size() > 0 && data.title.size() <= 100 &&
+             data.icon is string && data.icon.size() <= 50 &&
+             data.color is string && data.color.size() <= 20 &&
+             data.streak is number &&
+             data.longestStreak is number &&
+             data.createdAt is string && data.createdAt.size() <= 50 &&
+             (data.get('lastCompletedDate', '') is string);
+    }
+
+    function isValidEntry(data) {
+      return data.keys().hasAll(['date', 'createdAt']) &&
+             data.keys().size() <= 3 &&
+             data.date is string && data.date.size() <= 20 &&
+             data.createdAt is string && data.createdAt.size() <= 50;
+    }
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && request.auth.uid == userId;
+      allow create: if isSignedIn() && request.auth.uid == userId && isValidId(userId) && isValidUser(incoming());
+      allow update: if isSignedIn() && request.auth.uid == userId && isValidId(userId) &&
+                       isValidUser(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['onboarded', 'createdAt']);
+    }
+
+    match /goals/{goalId} {
+      allow get: if isSignedIn() && existing().userId == request.auth.uid && isValidId(goalId);
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      
+      allow create: if isSignedIn() && isValidId(goalId) && isValidGoal(incoming());
+      
+      allow update: if isSignedIn() && isValidId(goalId) && existing().userId == request.auth.uid &&
+                       isValidGoal(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         (incoming().diff(existing()).affectedKeys().hasOnly(['title', 'icon', 'color'])) ||
+                         (incoming().diff(existing()).affectedKeys().hasOnly(['streak', 'longestStreak', 'lastCompletedDate']))
+                       );
+                       
+      allow delete: if isSignedIn() && existing().userId == request.auth.uid && isValidId(goalId);
+
+      match /entries/{entryId} {
+        allow get: if isSignedIn() && get(/databases/$(database)/documents/goals/$(goalId)).data.userId == request.auth.uid;
+        allow list: if isSignedIn() && get(/databases/$(database)/documents/goals/$(goalId)).data.userId == request.auth.uid;
+        
+        allow create: if isSignedIn() && isValidId(entryId) && isValidId(goalId) &&
+                         get(/databases/$(database)/documents/goals/$(goalId)).data.userId == request.auth.uid &&
+                         isValidEntry(incoming());
+                         
+        allow update: if isSignedIn() && isValidId(entryId) && isValidId(goalId) &&
+                         get(/databases/$(database)/documents/goals/$(goalId)).data.userId == request.auth.uid &&
+                         isValidEntry(incoming()) &&
+                         incoming().createdAt == existing().createdAt;
+                         
+        allow delete: if isSignedIn() && isValidId(goalId) &&
+                         get(/databases/$(database)/documents/goals/$(goalId)).data.userId == request.auth.uid;
+      }
+    }
+  }
+}
